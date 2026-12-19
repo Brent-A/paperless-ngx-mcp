@@ -237,25 +237,6 @@ func TestNativeArrayCleanupDownloadsFiles(t *testing.T) {
 	}
 }
 
-func TestNativeArrayPageImageRegion(t *testing.T) {
-	client := pdfDocumentServer(t, "1454", "application/pdf", makeTestPDF(t, 1))
-	result := callTool(t, handleDocumentPageImage(client), map[string]any{
-		"id": 1454, "region": []any{0.25, 0.25, 0.75, 0.75},
-	})
-	assertNotError(t, result)
-	if summary := resultText(t, result); !strings.Contains(summary, "region [0.25,0.25,0.75,0.75]") {
-		t.Errorf("summary %q missing region info", summary)
-	}
-	// Pixel-looking native values still get the fractions hint.
-	bad := callTool(t, handleDocumentPageImage(NewClient("http://unused", "unused")), map[string]any{
-		"id": 1, "region": []any{float64(0), float64(0), float64(1000), float64(700)},
-	})
-	assertIsError(t, bad)
-	if !strings.Contains(resultText(t, bad), "fractions") {
-		t.Errorf("error %q should explain fractions", resultText(t, bad))
-	}
-}
-
 func TestNativeCustomFieldQuery(t *testing.T) {
 	var got string
 	rh := newRouteHandler(t)

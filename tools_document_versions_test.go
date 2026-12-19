@@ -283,7 +283,7 @@ func TestVersionParameter(t *testing.T) {
 	}
 }
 
-func TestDownloadAndPageImageSendVersion(t *testing.T) {
+func TestDownloadSendVersion(t *testing.T) {
 	var got []string
 	rh := newRouteHandler(t)
 	rh.Handle("GET", "/api/documents/1/download/", func(w http.ResponseWriter, r *http.Request) {
@@ -293,9 +293,8 @@ func TestDownloadAndPageImageSendVersion(t *testing.T) {
 	})
 	client := testClientAndServer(t, rh)
 	callTool(t, handleDocumentDownload(client, testDownloader(t, 1)), map[string]any{"ids": []any{float64(1)}, "version": float64(9), "content": true})
-	callTool(t, handleDocumentPageImage(client), map[string]any{"id": float64(1), "version": float64(9)})
-	if !reflect.DeepEqual(got, []string{"9", "9"}) {
-		t.Errorf("version queries = %v, want [9 9]", got)
+	if !reflect.DeepEqual(got, []string{"9"}) {
+		t.Errorf("version queries = %v, want [9]", got)
 	}
 }
 

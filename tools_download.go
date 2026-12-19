@@ -214,28 +214,7 @@ func contentModeResult(ctx context.Context, results []downloadResult) (*mcp.Call
 		if r.raw == nil {
 			continue
 		}
-		if imageMimeTypes[r.ContentType] {
-			// Decoding and re-encoding can't be interrupted: once the request
-			// is cancelled, stop waiting for them (see abandonOnDone).
-			raw, contentType := r.raw, r.ContentType
-			img, err := abandonOnDone(ctx, func() (*renderedImage, error) {
-				return normalizeInlineImage(ctx, raw, contentType)
-			})
-			if err != nil {
-				r.Error = fmt.Sprintf("prepare image: %s", err)
-				continue
-			}
-			r.Note = fmt.Sprintf("returned as image content block %d", len(images)+1)
-			// Normalization may re-encode (e.g. PNG -> JPEG); keep the JSON
-			// summary consistent with the actual bytes in the image block.
-			r.ContentType = img.mimeType
-			images = append(images, mcp.NewImageContent(img.base64Data(), img.mimeType))
-		} else {
-			r.Content = base64.StdEncoding.EncodeToString(r.raw)
-			if r.ContentType == "application/pdf" {
-				r.Note = "to view this document's pages as images, use document_page_image"
-			}
-		}
+		r.Content = base64.StdEncoding.EncodeToString(r.raw)
 	}
 
 	summary, err := json.MarshalIndent(map[string]any{"results": results}, "", "  ")
