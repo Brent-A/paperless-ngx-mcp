@@ -38,7 +38,7 @@ func jsonResult(v any) (*mcp.CallToolResult, error) {
 func rawJSONResult(data []byte) (*mcp.CallToolResult, error) {
 	var buf bytes.Buffer
 	if err := json.Indent(&buf, data, "", "  "); err != nil {
-		return mcp.NewToolResultText(string(data)), nil
+		return errResult("API returned an unexpected non-JSON response"), nil
 	}
 	return mcp.NewToolResultText(buf.String()), nil
 }
@@ -53,25 +53,31 @@ func addErrorText(result *mcp.CallToolResult, text string) *mcp.CallToolResult {
 
 // apiErrorResult creates a structured MCP error result from an HTTP error response.
 func apiErrorResult(statusCode int, body []byte, method, path string) *mcp.CallToolResult {
-	var detail struct {
-		Detail string `json:"detail"`
-	}
-	detailStr := string(body)
-	if json.Unmarshal(body, &detail) == nil && detail.Detail != "" {
-		detailStr = detail.Detail
-	}
-
 	errResp := map[string]any{
 		"error":       true,
 		"status_code": statusCode,
-		"detail":      detailStr,
+		"detail":      http.StatusText(statusCode),
 		"endpoint":    method + " " + path,
 	}
+
 	b, _ := json.MarshalIndent(errResp, "", "  ")
 	return &mcp.CallToolResult{
 		Content: []mcp.Content{mcp.NewTextContent(string(b))},
 		IsError: true,
 	}
+}
+
+const maxAPIResponseBytes = 8 * 1024 * 1024
+
+func readBounded(reader io.Reader) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(reader, maxAPIResponseBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("API response could not be read")
+	}
+	if len(body) > maxAPIResponseBytes {
+		return nil, fmt.Errorf("API response exceeds 8 MiB")
+	}
+	return body, nil
 }
 
 // apiHint is a text block added to the error result of an upstream error
@@ -102,12 +108,12 @@ func doRequest(resp *http.Response, err error, method, path string, hints ...api
 	}
 	defer resp.Body.Close()
 
-	body, readErr := io.ReadAll(resp.Body)
+	body, readErr := readBounded(resp.Body)
 	if readErr != nil {
 		return errResult(fmt.Sprintf("read response: %s", readErr)), nil
 	}
 
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode >= 300 {
 		return withAPIHints(apiErrorResult(resp.StatusCode, body, method, path), resp.StatusCode, body, hints), nil
 	}
 
@@ -126,11 +132,11 @@ func doRequestBody(resp *http.Response, err error, method, path string) ([]byte,
 		return nil, errResult(fmt.Sprintf("request failed: %s", err))
 	}
 	defer resp.Body.Close()
-	body, readErr := io.ReadAll(resp.Body)
+	body, readErr := readBounded(resp.Body)
 	if readErr != nil {
 		return nil, errResult(fmt.Sprintf("read response: %s", readErr))
 	}
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode >= 300 {
 		return nil, apiErrorResult(resp.StatusCode, body, method, path)
 	}
 	return body, nil
@@ -148,12 +154,12 @@ func doRequestJSON(resp *http.Response, err error, method, path string, transfor
 	}
 	defer resp.Body.Close()
 
-	body, readErr := io.ReadAll(resp.Body)
+	body, readErr := readBounded(resp.Body)
 	if readErr != nil {
 		return errResult(fmt.Sprintf("read response: %s", readErr)), nil
 	}
 
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode >= 300 {
 		return apiErrorResult(resp.StatusCode, body, method, path), nil
 	}
 

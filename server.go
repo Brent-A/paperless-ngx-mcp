@@ -13,33 +13,28 @@ func NewServer(client *Client, dl *Downloader) *server.MCPServer {
 		server.WithInstructions(serverInstructions),
 	)
 
-	registerDocumentTools(srv, client)
-	registerDocumentVersionTools(srv, client)
-	registerDownloadTools(srv, client, dl)
-	registerPageImageTools(srv, client)
-	registerTagTools(srv, client)
-	registerCorrespondentTools(srv, client)
-	registerDocumentTypeTools(srv, client)
-	registerStoragePathTools(srv, client)
-	registerCustomFieldTools(srv, client)
-	registerSearchTools(srv, client)
-	registerAITools(srv, client)
-	registerBulkTools(srv, client)
-	registerDocumentActionTools(srv, client)
-	registerSavedViewTools(srv, client)
-	registerShareLinkTools(srv, client)
-	registerUserTools(srv, client)
-	registerMailTools(srv, client)
-	registerWorkflowTools(srv, client)
-	registerSystemTools(srv, client)
+	registerAgentTools(srv, client)
 
 	// Reads each tool's schema at call time, so registration order doesn't matter.
 	srv.Use(dropNullArgs(srv))
+	srv.Use(restrictedAgentArgs(srv))
 
 	return srv
 }
 
-const serverInstructions = `Paperless-ngx MCP server — manage documents and metadata via AI agents. Requires Paperless-ngx 3.5.0 or newer (REST API v10).
+const serverInstructions = `Scoped Paperless agent fork (REST API v10).
+Only document search/read/metadata updates/upload, taxonomy lists, task get/wait,
+and authenticated original-download links are registered. Document search uses
+document_list text/query and filters, not the global search endpoint. Updates
+replace supplied tags/custom fields: read first and preserve other values.
+Uploads require an explicit local upload root and return a task ID; wait at most
+600 seconds and retain the task ID on timeout. Never resend an accepted upload.
+Downloads return a URL requiring existing authentication, never a public share
+link or inline bytes. Server-side token permissions and corpus restrictions are
+mandatory independently of this tool surface.
+`
+
+const upstreamServerInstructions = `Paperless-ngx MCP server — manage documents and metadata via AI agents. Requires Paperless-ngx 3.5.0 or newer (REST API v10).
 
 ## Tool Categories
 - **Documents**: document_list (search/filter), document_get, document_update, document_delete, document_upload, document_download, document_metadata, document_classifier_suggestions, document_next_asn, document_share_links, document_history, document_email

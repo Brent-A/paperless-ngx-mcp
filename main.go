@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -62,6 +63,12 @@ func mcpCmd() *cobra.Command {
 			if token == "" {
 				return fmt.Errorf("PAPERLESS_TOKEN environment variable is required")
 			}
+			endpoint, err := url.Parse(baseURL)
+			if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" ||
+				endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" ||
+				(endpoint.Path != "" && endpoint.Path != "/") {
+				return fmt.Errorf("PAPERLESS_URL must be an HTTPS origin without credentials, query, or fragment")
+			}
 
 			// Install signal handling before the temp download dir exists, so the
 			// deferred removal below runs on every exit path the process can catch.
@@ -78,19 +85,13 @@ func mcpCmd() *cobra.Command {
 			// skipping the cleanup below.
 			context.AfterFunc(ctx, stop)
 
-			dl, err := NewDownloader(downloadConcurrency, downloadDirFromEnv(os.Getenv("PAPERLESS_MCP_DOWNLOAD_DIR")))
-			if err != nil {
-				return fmt.Errorf("create downloader: %w", err)
-			}
-			defer os.RemoveAll(dl.Dir())
-
 			aiTimeout, err := aiTimeoutFromEnv(os.Getenv("PAPERLESS_MCP_AI_TIMEOUT"))
 			if err != nil {
 				return err
 			}
 			client := NewClient(baseURL, token)
 			client.SetAITimeout(aiTimeout)
-			srv := NewServer(client, dl)
+			srv := NewServer(client, nil)
 			// Tool calls that wait for a task hold a worker for up to the wait
 			// timeout; mcp-go's default of 5 workers would let a few waits stall
 			// every other call. Past 20 running and 100 queued calls, mcp-go runs

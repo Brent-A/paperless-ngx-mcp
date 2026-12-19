@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -534,13 +533,11 @@ func validateUploadPath(filePath string) (string, *mcp.CallToolResult) {
 	if err != nil {
 		return "", errResult(fmt.Sprintf("invalid file path: %s", err))
 	}
-	info, err := os.Lstat(absPath)
+	file, err := openAgentUpload(absPath)
 	if err != nil {
 		return "", errResult(fmt.Sprintf("file not accessible: %s", err))
 	}
-	if !info.Mode().IsRegular() {
-		return "", errResult("file_path must be a regular file")
-	}
+	file.Close()
 	return absPath, nil
 }
 

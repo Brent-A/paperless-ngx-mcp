@@ -232,3 +232,27 @@ make lint           # vet + staticcheck + test
 ## License
 
 MIT
+
+# Scoped agent fork
+
+This fork starts from freeformz/paperless-ngx-mcp v0.9.3, commit
+`2950faa33a265d200300625f5514021f62fe5b78`, under its original MIT license.
+The upstream documentation above describes the original broad server, not this
+fork's restricted default profile.
+
+Only document search/read/metadata updates/upload, taxonomy lists, task get/wait,
+and authenticated original-download links are registered. No delete, user,
+settings, email, share-link, bulk, rendering, or AI tools are exposed. A token
+with service-enforced permissions and document ownership restrictions remains
+mandatory: tool omission alone is not an access-control boundary.
+
+Use an HTTPS origin in `PAPERLESS_URL` and privately inject `PAPERLESS_TOKEN`.
+Uploads additionally require an explicit absolute `PAPERLESS_MCP_UPLOAD_ROOT`;
+only regular PDFs under that directory, at most 32 MiB, are accepted. Uploads
+return their task ID; an accepted upload must not be resent after a wait timeout.
+Metadata updates replace supplied tag/custom-field lists, so preserve unchanged
+entries. Original-download URLs require authentication and contain no token.
+HTTP redirects and ambient proxies are disabled; API responses are bounded.
+No document download directories are created at startup.
+
+GitHub Actions remain disabled pending a separately reviewed/pinned CI pipeline.

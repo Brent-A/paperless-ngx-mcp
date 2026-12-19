@@ -9,7 +9,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -37,29 +36,25 @@ type Client struct {
 // LLM calls.
 const defaultAITimeout = 300 * time.Second
 
-// checkRedirect limits redirects and drops the auth header when a redirect
-// leaves the original origin (scheme/host/port), so the token can't leak.
+// Redirects are returned to the caller, never followed with document data.
 func checkRedirect(req *http.Request, via []*http.Request) error {
-	if len(via) >= 10 {
-		return fmt.Errorf("stopped after 10 redirects")
-	}
-	if len(via) > 0 && (req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host) {
-		req.Header.Del("Authorization")
-	}
-	return nil
+	return http.ErrUseLastResponse
 }
 
 // NewClient creates a new Paperless-ngx API client with in-memory caching.
 func NewClient(baseURL, token string) *Client {
 	parsedBase := strings.TrimRight(baseURL, "/")
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
 	return &Client{
 		baseURL: parsedBase,
 		token:   token,
 		httpClient: &http.Client{
 			Timeout:       30 * time.Second,
 			CheckRedirect: checkRedirect,
+			Transport:     transport,
 		},
-		longHTTPClient: &http.Client{CheckRedirect: checkRedirect},
+		longHTTPClient: &http.Client{CheckRedirect: checkRedirect, Transport: transport},
 		aiTimeout:      defaultAITimeout,
 		cache:          NewCache(defaultCacheTTL),
 	}
@@ -107,7 +102,7 @@ func (c *Client) Get(ctx context.Context, path string, params url.Values) (*http
 
 	// Cache successful metadata list responses
 	if c.cache != nil && isCacheable(path) && len(params) == 0 && resp.StatusCode == http.StatusOK {
-		body, readErr := io.ReadAll(resp.Body)
+		body, readErr := readBounded(resp.Body)
 		resp.Body.Close()
 		if readErr != nil {
 			return nil, fmt.Errorf("read response for cache: %w", readErr)
@@ -282,7 +277,7 @@ func (c *Client) PostMultipart(ctx context.Context, path string, fields url.Valu
 	}
 
 	if filePath != "" {
-		file, err := os.Open(filePath)
+		file, err := openAgentUpload(filePath)
 		if err != nil {
 			return nil, fmt.Errorf("open file: %w", err)
 		}
@@ -292,8 +287,12 @@ func (c *Client) PostMultipart(ctx context.Context, path string, fields url.Valu
 		if err != nil {
 			return nil, fmt.Errorf("create form file: %w", err)
 		}
-		if _, err := io.Copy(part, file); err != nil {
+		written, err := io.Copy(part, io.LimitReader(file, maxAgentUploadBytes+1))
+		if err != nil {
 			return nil, fmt.Errorf("copy file: %w", err)
+		}
+		if written > maxAgentUploadBytes {
+			return nil, fmt.Errorf("upload exceeds 32 MiB")
 		}
 	}
 
