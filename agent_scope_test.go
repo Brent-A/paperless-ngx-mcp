@@ -97,6 +97,23 @@ func TestAgentSanitizedError(t *testing.T) {
 	if strings.Contains(result.Content[0].(mcp.TextContent).Text, "private response marker") {
 		t.Fatal("upstream error body leaked into MCP output")
 	}
+
+	func TestAgentClearRejectsBeforeHTTPRequest(t *testing.T) {
+		called := false
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer api.Close()
+		for _, field := range []string{"owner", "content", "storage_path", "archive_serial_number"} {
+			request := mcp.CallToolRequest{}
+			request.Params.Arguments = map[string]any{"id": float64(17), "clear": []any{field}}
+			result, err := handleDocumentUpdate(NewClient(api.URL, "synthetic"))(context.Background(), request)
+			if err != nil || !result.IsError || called {
+				t.Fatalf("prohibited clear %s was not rejected before HTTP", field)
+			}
+		}
+	}
 	if result, _ := rawJSONResult([]byte("<html>private response marker</html>")); !result.IsError {
 		t.Fatal("unexpected non-JSON success was accepted")
 	}

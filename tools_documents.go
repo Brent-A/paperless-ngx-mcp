@@ -256,20 +256,16 @@ func handleDocumentUpdate(client *Client) server.ToolHandlerFunc {
 		if v := request.GetString("title", ""); v != "" {
 			body["title"] = v
 		}
-		// "" is not given (some clients pad with it); clear: ["content"] empties it.
-		if v := request.GetString("content", ""); strings.TrimSpace(v) != "" {
-			body["content"] = v
-		}
 		if v := request.GetString("created", ""); v != "" {
 			body["created"] = v
 		}
 
-		for _, name := range documentUpdateIDFields {
+		for _, name := range []string{"correspondent", "document_type"} {
 			if errRes := setOptionalInt(body, args, name); errRes != nil {
 				return errRes, nil
 			}
 		}
-		if errRes := applyClearBlank(body, request, documentUpdateClearable, []string{"content"}); errRes != nil {
+		if errRes := applyClearBlank(body, request, []string{"correspondent", "document_type"}, nil); errRes != nil {
 			return errRes, nil
 		}
 
