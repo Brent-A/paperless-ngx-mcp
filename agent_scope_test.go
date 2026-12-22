@@ -116,5 +116,40 @@ func TestAgentClearRejectsBeforeHTTPRequest(t *testing.T) {
 		if err != nil || !result.IsError || called {
 			t.Fatalf("prohibited clear %s was not rejected before HTTP", field)
 		}
+
+	}
+}
+
+func TestAgentSharedReadDoesNotForceOwnerAndChangeDenialIsPreserved(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/documents/":
+			for key := range r.URL.Query() {
+				if strings.HasPrefix(key, "owner") {
+					t.Errorf("shared read was silently restricted by %s", key)
+				}
+			}
+			w.Write([]byte(`{"count":1,"next":null,"previous":null,"results":[{"id":17,"title":"synthetic"}]}`))
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/documents/17/":
+			w.WriteHeader(http.StatusForbidden)
+			w.Write([]byte(`{"detail":"Only owned documents may be changed"}`))
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer api.Close()
+	client := NewClient(api.URL, "synthetic")
+	request := mcp.CallToolRequest{}
+	request.Params.Arguments = map[string]any{"query": "synthetic"}
+	result, err := handleDocumentList(client)(context.Background(), request)
+	if err != nil || result.IsError {
+		t.Fatal("shared document read failed")
+	}
+	request.Params.Arguments = map[string]any{"id": float64(17), "title": "synthetic"}
+	result, err = handleDocumentUpdate(client)(context.Background(), request)
+	if err != nil || !result.IsError {
+		t.Fatal("service denial for shared-only update was not preserved")
 	}
 }

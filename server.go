@@ -27,6 +27,12 @@ Only document search/read/metadata updates/upload, taxonomy lists, task get/wait
 and authenticated original-download links are registered. Document search uses
 document_list text/query and filters, not the global search endpoint. Updates
 replace supplied tags/custom fields: read first and preserve other values.
+Read/search/metadata/download honor service-side VIEW permissions, not ownership.
+The deployment denies secret-tagged documents immediately, including owned ones.
+Shared-only documents are read-only; updates/upload remain agent-owned.
+Only a human may manage the protected secret policy tag.
+Duplicate summaries and document-link fields are suppressed by the service.
+Custom-field replacement is denied on documents containing human-managed links.
 Uploads require an explicit local upload root and return a task ID; wait at most
 600 seconds and retain the task ID on timeout. Never resend an accepted upload.
 Downloads return a URL requiring existing authentication, never a public share

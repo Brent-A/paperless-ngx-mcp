@@ -243,8 +243,16 @@ fork's restricted default profile.
 Only document search/read/metadata updates/upload, taxonomy lists, task get/wait,
 and authenticated original-download links are registered. No delete, user,
 settings, email, share-link, bulk, rendering, or AI tools are exposed. A token
-with service-enforced permissions and document ownership restrictions remains
+with service-enforced VIEW permissions and owned-only write restrictions remains
 mandatory: tool omission alone is not an access-control boundary.
+Search/read/metadata/download may include shared non-secret documents; this client
+does not add an owner filter. The service must immediately deny secret-tagged
+documents, including agent-owned documents, and prevent agent changes to the
+secret policy tag. Shared-only documents must not become changeable.
+The deployment suppresses duplicate summaries and document-link fields to avoid
+nested secret-reference leaks. Document-link fields are human-managed; replacing
+custom fields on a document containing links is denied rather than dropping
+hidden values or updating reciprocal links on another owner's document.
 
 Use an HTTPS origin in `PAPERLESS_URL` and privately inject `PAPERLESS_TOKEN`.
 Uploads additionally require an explicit absolute `PAPERLESS_MCP_UPLOAD_ROOT`;

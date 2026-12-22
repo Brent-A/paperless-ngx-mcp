@@ -932,3 +932,15 @@ These are explicitly out of scope for the current version but may be considered 
 - **Batch tool calls** — Combine multiple list operations into a single tool for efficiency
 - **Document content extraction** — Return document text content for agent analysis
 - **Webhook integration** — React to Paperless-ngx events in real-time
+
+# Scoped fork access contract
+
+The scoped profile follows service-side VIEW permissions for document reads,
+search, metadata and original-download links; it does not force ownership.
+Shared-only documents remain read-only. The deployment immediately denies the
+protected `secret` tag, including owned documents, and agents cannot manipulate
+that policy tag. Updates and uploads retain the agent-owned boundary; delete,
+administration and sharing tools remain unavailable.
+Duplicate summaries and document-link fields are suppressed by the deployment.
+Custom-field replacement is denied when human-managed document links exist,
+preventing hidden-value loss and cross-owner reciprocal writes.
